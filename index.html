@@ -797,6 +797,45 @@ document.addEventListener('DOMContentLoaded', async () => {
   initTheme();
   bindWa();
 
+  // FIX L: event delegation untuk semua tombol yang pakai data-* attribute
+  // Lebih aman dari inline onclick+JSON.stringify karena tidak ada eksekusi JS langsung
+  document.addEventListener('click', e => {
+
+    // Tombol Salin resource lesson
+    const copyBtn =
+      e.target.closest('.copy-resource-btn');
+
+    if (copyBtn) {
+      copyResourceLink(
+        copyBtn.dataset.url || ''
+      );
+      return;
+    }
+
+    // Tombol Buka resource lesson
+    const openBtn =
+      e.target.closest('.open-resource-btn');
+
+    if (openBtn) {
+      openResourceLink(
+        openBtn.dataset.url || ''
+      );
+      return;
+    }
+
+    // Tombol Salin Prompt AI di template
+    const promptBtn =
+      e.target.closest('.copy-prompt-btn');
+
+    if (promptBtn) {
+      copyText(
+        promptBtn.dataset.prompt || ''
+      );
+      return;
+    }
+
+  });
+
   if (SUPABASE_URL.includes('PASTE_')) {
 
     showLogin();
@@ -1401,6 +1440,7 @@ function youtubeId(url) {
 
   try {
 
+    // Shortlink: youtu.be/VIDEO_ID
     if (
       url.includes(
         'youtu.be/'
@@ -1415,6 +1455,17 @@ function youtubeId(url) {
 
     const u =
       new URL(url);
+
+    // FIX F: hanya terima hostname YouTube — tolak URL non-YouTube
+    const host =
+      u.hostname.replace('www.', '');
+
+    if (
+      host !== 'youtube.com' &&
+      host !== 'youtu.be'
+    ) {
+      return ''; // URL bukan YouTube → kosong, bukan raw URL
+    }
 
     if (
       u.hostname.includes(
@@ -1434,7 +1485,8 @@ function youtubeId(url) {
 
   } catch(e) {}
 
-  return url.trim();
+  // FIX F: return kosong, bukan url mentah yang bisa merusak iframe
+  return '';
 
 }
 
@@ -1844,6 +1896,8 @@ function renderLessonResources(resources) {
     return;
   }
 
+  // FIX L: gunakan data-* attribute, bukan inline onclick+JSON.stringify
+  // Ini menghindari XSS dan karakter spesial yang bisa merusak JS
   r.innerHTML =
     resources
       .map((x, i) => {
@@ -1886,8 +1940,8 @@ function renderLessonResources(resources) {
 
               <button
                 type="button"
-                onclick="copyResourceLink(${esc(JSON.stringify(url))})"
-                class="min-h-[42px] rounded-xl bg-white dark:bg-dark-card border border-slate-200 dark:border-dark-border text-xs font-bold text-slate-600 dark:text-slate-200 hover:bg-slate-100">
+                data-url="${esc(url)}"
+                class="copy-resource-btn min-h-[42px] rounded-xl bg-white dark:bg-dark-card border border-slate-200 dark:border-dark-border text-xs font-bold text-slate-600 dark:text-slate-200 hover:bg-slate-100">
 
                 <i class="fa-solid fa-copy mr-1.5"></i>
                 Salin
@@ -1896,8 +1950,8 @@ function renderLessonResources(resources) {
 
               <button
                 type="button"
-                onclick="openResourceLink(${esc(JSON.stringify(url))})"
-                class="min-h-[42px] rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">
+                data-url="${esc(url)}"
+                class="open-resource-btn min-h-[42px] rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold">
 
                 <i class="fa-solid fa-arrow-up-right-from-square mr-1.5"></i>
                 Buka
@@ -2209,26 +2263,22 @@ function openLessonModal(id = '') {
 
       };
 
-      /*
-        UPDATE materi lama
-      */
+      // FIX D: satu titik pemanggilan replaceResources
+      // berlaku untuk INSERT maupun UPDATE
+      let lessonId = id;
 
       if (id) {
 
+        // UPDATE materi yang sudah ada
         await save(
           'lessons',
           payload,
           id
         );
 
-      }
+      } else {
 
-      /*
-        INSERT materi baru
-      */
-
-      else {
-
+        // INSERT materi baru
         const {
           data,
           error
@@ -2242,27 +2292,25 @@ function openLessonModal(id = '') {
         if (error)
           throw error;
 
-        await replaceResources(
-          data.id,
-          resources
-        );
+        lessonId = data.id;
 
       }
 
-      /*
-        Untuk materi lama,
-        resource hanya diperbarui
-        milik materi tersebut.
-      */
-
-      if (id) {
-
-        await replaceResources(
-          id,
-          resources
+      // Validasi YouTube URL sebelum simpan resource
+      if (
+        payload.youtube_url &&
+        !youtubeId(payload.youtube_url)
+      ) {
+        throw new Error(
+          'URL YouTube tidak valid. Gunakan format: https://youtu.be/... atau https://youtube.com/watch?v=...'
         );
-
       }
+
+      // Satu pemanggilan replaceResources untuk INSERT maupun UPDATE
+      await replaceResources(
+        lessonId,
+        resources
+      );
 
       await loadAllData();
 
@@ -2773,8 +2821,8 @@ function renderTemplates() {
 
               ? `
                 <button
-                  onclick="copyText(${esc(JSON.stringify(t.prompt_text))})"
-                  class="w-full py-2.5 bg-slate-100 dark:bg-dark-border text-xs font-bold rounded-xl">
+                  data-prompt="${esc(t.prompt_text)}"
+                  class="copy-prompt-btn w-full py-2.5 bg-slate-100 dark:bg-dark-border text-xs font-bold rounded-xl">
 
                   Salin Prompt AI
 
@@ -2817,7 +2865,7 @@ function renderTemplates() {
                   </button>
 
                   <button
-                    onclick="deleteRow('templates','${t.id}',renderTemplates)"
+                    onclick="deleteRow('templates','${t.id}')"
                     class="py-2 bg-rose-50 text-rose-600 rounded-xl text-xs font-bold">
 
                     Hapus
@@ -3016,7 +3064,7 @@ function renderTools() {
                 </button>
 
                 <button
-                  onclick="deleteRow('tools','${t.id}',renderTools)"
+                  onclick="deleteRow('tools','${t.id}')"
                   class="py-2 bg-rose-50 text-rose-600 rounded-xl text-xs font-bold">
 
                   Hapus
@@ -3257,7 +3305,7 @@ function renderProducts() {
                   </button>
 
                   <button
-                    onclick="deleteRow('products','${p.id}',renderProducts)"
+                    onclick="deleteRow('products','${p.id}')"
                     class="py-2 bg-rose-50 text-rose-600 rounded-xl text-xs font-bold">
 
                     Hapus
@@ -3440,10 +3488,11 @@ async function deleteCourse(id) {
    DELETE GENERIC
    ============================================================ */
 
+// FIX H: hapus parameter rerender — loadAllData() sudah memanggil
+// semua render function di dalamnya, jadi rerender() ganda tidak perlu
 async function deleteRow(
   table,
-  id,
-  rerender
+  id
 ) {
 
   if (
@@ -3476,9 +3525,8 @@ async function deleteRow(
     return;
   }
 
+  // loadAllData() sudah memanggil renderTemplates/renderTools/dll
   await loadAllData();
-
-  rerender();
 
   toast(
     'Data dihapus.',
@@ -3738,6 +3786,7 @@ function checkboxField(
 
 function bindWa() {
 
+  // FIX C: null guard — elemen mungkin belum ada saat dipanggil
   [
     'waHeader',
     'waHero'
@@ -3746,6 +3795,8 @@ function bindWa() {
 
       const e =
         document.getElementById(id);
+
+      if (!e) return;
 
       e.href =
         WA_GROUP_URL;
