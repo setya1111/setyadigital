@@ -44,21 +44,28 @@ function matchesProductKeyword(items, keywordConfig) {
 }
 
 async function supabaseRequest(path, { method = 'GET', body, headers = {} } = {}) {
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const rawUrl = (process.env.SUPABASE_URL || '').trim();
+  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
 
-  if (!supabaseUrl || !serviceRoleKey) {
+  if (!rawUrl || !serviceRoleKey) {
     throw new Error('SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum diatur di Vercel.');
   }
 
-  const res = await fetch(`${supabaseUrl.replace(/\/+$/, '')}/rest/v1/${path}`, {
+  const baseUrl = rawUrl.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
+  const authHeaders = {
+    apikey: serviceRoleKey,
+    'Content-Type': 'application/json',
+    ...headers
+  };
+
+  // Format key baru Supabase (sb_secret_...) bukan JWT sehingga TIDAK boleh dikirim di Authorization: Bearer
+  if (serviceRoleKey.startsWith('eyJ')) {
+    authHeaders.Authorization = `Bearer ${serviceRoleKey}`;
+  }
+
+  const res = await fetch(`${baseUrl}/rest/v1/${path}`, {
     method,
-    headers: {
-      apikey: serviceRoleKey,
-      Authorization: `Bearer ${serviceRoleKey}`,
-      'Content-Type': 'application/json',
-      ...headers
-    },
+    headers: authHeaders,
     body: body !== undefined ? JSON.stringify(body) : undefined
   });
 
@@ -78,8 +85,9 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const merchantKey = process.env.LYNK_MERCHANT_KEY;
+  const merchantKey = (process.env.LYNK_MERCHANT_KEY || '').trim();
   if (!merchantKey) {
+    console.error('LYNK_MERCHANT_KEY missing');
     return res.status(503).json({ error: 'LYNK_MERCHANT_KEY belum diatur di Environment Variables Vercel.' });
   }
 
@@ -101,21 +109,25 @@ module.exports = async function handler(req, res) {
   const receivedSignature = req.headers['x-lynk-signature'] || '';
 
   if (!verifyLynkSignature({ grandTotal, refId, messageId, receivedSignature, secretKey: merchantKey })) {
+    console.warn('Lynk webhook invalid signature', { event, refId, hasSig: Boolean(receivedSignature) });
     return res.status(401).json({ error: 'Invalid X-Lynk-Signature' });
   }
 
   // Hanya proses transaksi sukses payment.received
   if (event !== 'payment.received' || data?.message_action !== 'SUCCESS') {
+    console.log('Lynk webhook ignored event', { event, action: data?.message_action });
     return res.status(200).json({ ok: true, ignored: true, event });
   }
 
   const customerEmail = String(msgData?.customer?.email || '').trim().toLowerCase();
   if (!customerEmail || !refId) {
+    console.warn('Lynk webhook missing email or refId', { refId, hasEmail: Boolean(customerEmail) });
     return res.status(400).json({ error: 'Customer email atau refId kosong.' });
   }
 
   const items = Array.isArray(msgData?.items) ? msgData.items : [];
   if (!matchesProductKeyword(items, process.env.LYNK_PRODUCT_KEYWORD)) {
+    console.log('Lynk webhook product mismatch', { titles: items.map(i => i?.title) });
     return res.status(200).json({ ok: true, ignored: true, reason: 'product_filter_mismatch' });
   }
 
