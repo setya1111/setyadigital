@@ -18,6 +18,7 @@ import { renderTemplates } from './components/templates.js';
 import { renderTools } from './components/tools.js';
 import { sb } from './config.js';
 import { navigateTo, registerViewRenderers } from './router.js';
+import { initPWA } from './pwa.js';
 import { state } from './state.js';
 import { initTheme, toggleDarkMode } from './utils.js';
 
@@ -27,6 +28,7 @@ function refreshCurrentView() {
 
 document.addEventListener('DOMContentLoaded', async () => {
   initTheme();
+  initPWA();
 
   const yearEl = document.getElementById('footerYear');
   if (yearEl) yearEl.textContent = String(new Date().getFullYear());
@@ -80,6 +82,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   const {
     data: { session }
   } = await sb.auth.getSession();
+
+  if (window.location.hash === '#') {
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
 
   await applySession(session, () => navigateTo('catalog'));
 

@@ -519,8 +519,8 @@ function openLessonModal(id = '') {
       field('notes', 'Catatan Materi', lesson.notes || '', 'textarea'),
       `
         <div>
-          <label class="block text-xs font-bold mb-1.5">Link Resource (satu URL per baris)</label>
-          <textarea name="resources" rows="4" placeholder="https://docs.google.com/..."
+          <label for="field-resources" class="block text-xs font-bold mb-1.5">Link Resource (satu URL per baris)</label>
+          <textarea id="field-resources" name="resources" rows="4" placeholder="https://docs.google.com/..."
             class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-dark-border bg-slate-50 dark:bg-dark-hover text-xs outline-none focus:ring-2 focus:ring-brand-500">${esc(existingLinks)}</textarea>
         </div>
       `,

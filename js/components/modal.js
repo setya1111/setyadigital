@@ -100,26 +100,28 @@ export function confirmDialog({ title = 'Konfirmasi', message = 'Lanjutkan tinda
 }
 
 export function field(name, label, value = '', type = 'text', placeholder = '') {
+  const fieldId = `field-${name}`;
   const inputHtml =
     type === 'textarea'
-      ? `<textarea name="${esc(name)}" rows="4" placeholder="${esc(placeholder)}"
+      ? `<textarea id="${esc(fieldId)}" name="${esc(name)}" rows="4" placeholder="${esc(placeholder)}"
            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-dark-border bg-slate-50 dark:bg-dark-hover text-xs outline-none focus:ring-2 focus:ring-brand-500">${esc(value)}</textarea>`
-      : `<input name="${esc(name)}" type="${esc(type)}" value="${esc(value)}" placeholder="${esc(placeholder)}"
+      : `<input id="${esc(fieldId)}" name="${esc(name)}" type="${esc(type)}" value="${esc(value)}" placeholder="${esc(placeholder)}"
            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-dark-border bg-slate-50 dark:bg-dark-hover text-xs outline-none focus:ring-2 focus:ring-brand-500">`;
 
   return `
     <div>
-      <label class="block text-xs font-bold mb-1.5">${esc(label)}</label>
+      <label for="${esc(fieldId)}" class="block text-xs font-bold mb-1.5">${esc(label)}</label>
       ${inputHtml}
     </div>
   `;
 }
 
 export function selectField(name, label, value, options) {
+  const fieldId = `field-${name}`;
   return `
     <div>
-      <label class="block text-xs font-bold mb-1.5">${esc(label)}</label>
-      <select name="${esc(name)}"
+      <label for="${esc(fieldId)}" class="block text-xs font-bold mb-1.5">${esc(label)}</label>
+      <select id="${esc(fieldId)}" name="${esc(name)}"
         class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-dark-border bg-slate-50 dark:bg-dark-hover text-xs outline-none focus:ring-2 focus:ring-brand-500">
         ${options
           .map(

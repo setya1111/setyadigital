@@ -71,7 +71,9 @@ export function updateAuthUI() {
 
   const admin = isAdmin();
   document.getElementById('desktopNavMembers')?.classList.toggle('hidden', !admin);
-  document.getElementById('mobileNavMembers')?.classList.toggle('hidden', !admin);
+  const mobileMembers = document.getElementById('mobileNavMembers');
+  mobileMembers?.classList.toggle('hidden', !admin);
+  mobileMembers?.classList.toggle('flex', admin);
   document.getElementById('addCourseBtn')?.classList.toggle('hidden', !admin);
   document.getElementById('addTestimonialBtn')?.classList.toggle('hidden', !admin);
   document.getElementById('addTemplateBtn')?.classList.toggle('hidden', !admin);
